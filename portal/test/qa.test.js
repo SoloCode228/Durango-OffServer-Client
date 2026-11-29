@@ -58,3 +58,25 @@ test("QA refuses an otherwise valid launcher paired with the old game", async ()
   await flush();
   assert.equal(app.$("dl-and").getAttribute("href"), null);
 });
+
+test("QA requires an ARM game build that the launcher parser can consume", async () => {
+  for (const abis of [["x86"], ["x86_64"], ["x86", "x86_64"]]) {
+    const manifest = android();
+    const build = manifest.game.builds["arm64-v8a"];
+    manifest.game.builds = Object.fromEntries(abis.map(abi => [abi, build]));
+    assert.equal(C.qaAndroid(manifest, location), false, abis.join(","));
+    const app = startApp({"android.json": manifest}, {qa: true, location});
+    await flush();
+    assert.equal(app.$("dl-and").getAttribute("href"), null);
+  }
+  for (const abi of ["arm64-v8a", "armeabi-v7a"]) {
+    const manifest = android();
+    manifest.game.builds = {[abi]: manifest.game.builds["arm64-v8a"]};
+    assert.equal(C.qaAndroid(manifest, location), true, abi);
+  }
+});
+
+test("QA accepts a percent-encoded artifact basename without treating it as a fragment", () => {
+  assert.equal(C.qaDownload(file("launcher%23rc.exe"), location), true);
+  assert.equal(C.qaDownload(file("launcher#rc.exe"), location), false);
+});

@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import re
 import shutil
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, quote
 
 from gen_server_lists import load_catalog, build_v1, build_v2
 
@@ -58,7 +58,7 @@ def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifa
             raise ValueError("artifact bytes do not match producer size/SHA256: " + name)
         staged[name] = source
         # Strip public mirrors, layout URLs and any producer relocation fields.
-        return {k: item[k] for k in ("version", "version_code", "size", "sha256") if k in item} | {"url": base_url + "artifacts/" + name, "mirrors": []}
+        return {k: item[k] for k in ("version", "version_code", "size", "sha256") if k in item} | {"url": base_url + "artifacts/" + quote(name, safe=""), "mirrors": []}
 
     android = {"schema": 1, "qa_pending": True, "manifest_url": base_url + "android.json", "manifest_mirrors": []}
     pc = {"qa_pending": True}
@@ -72,6 +72,9 @@ def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifa
             raise ValueError("requires producer Android launcher 2.0.0/code12")
         if not game.get("builds") or any(abi not in ("arm64-v8a", "armeabi-v7a", "x86_64", "x86") or b["version_code"] != 30500 for abi, b in game["builds"].items()):
             raise ValueError("requires game code30500 and known ABI")
+        # ReleaseParser.KNOWN_ABIS in launcher 2.0 reads only these ARM entries.
+        if not {"arm64-v8a", "armeabi-v7a"}.intersection(game["builds"]):
+            raise ValueError("requires at least one launcher-compatible ARM game build")
         android.update({"qa_pending": False, "game": {"package": game["package"], "version": game["version"], "min_sdk": game.get("min_sdk", 26), "builds": {abi: artifact(b) for abi, b in game["builds"].items()}}, "launcher": artifact(launcher), "min_launcher": 12, "servers_url": base_url + "servers.json", "history": []})
     if pc_path:
         producer = json.loads(Path(pc_path).read_text(encoding="utf-8-sig"))

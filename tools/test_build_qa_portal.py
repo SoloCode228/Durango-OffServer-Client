@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from urllib.parse import urlparse, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_qa_portal import prepare, ROOT
@@ -88,6 +89,30 @@ class BundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "30500"):
             self.build(android_path=source, artifacts=self.artifacts)
         self.assertFalse(self.out.exists())
+
+    def test_x86_only_game_is_not_ready_for_launcher(self):
+        for abis in [("x86",), ("x86_64",), ("x86", "x86_64")]:
+            with self.subTest(abis=abis):
+                self.out = self.root / ("bundle-" + "-".join(abis))
+                producer = {"game": {"package": "com.durango.offserver", "version": "3.5.0", "builds": {abi: dict(self.meta, version_code=30500) for abi in abis}}, "launcher": dict(self.meta, version_code=12)}
+                source = self.root / "android.json"
+                source.write_text(json.dumps(producer))
+                with self.assertRaisesRegex(ValueError, "ARM"):
+                    self.build(android_path=source, artifacts=self.artifacts)
+                self.assertFalse(self.out.exists())
+
+    def test_special_filename_round_trips_through_artifact_url(self):
+        name = "launcher#rc.exe"
+        (self.artifacts / name).write_bytes(b"fake test fixture")
+        self.meta["url"] = "https://producer.invalid/launcher%23rc.exe"
+        self.pc.write_text(json.dumps(self.meta))
+        report = self.build(pc_path=self.pc, artifacts=self.artifacts)
+        self.assertTrue(report["pc_launcher_ready"])
+        pc = json.loads((self.out / "pc-launcher.json").read_text())
+        url = urlparse(pc["url"])
+        self.assertEqual(url.fragment, "")
+        self.assertEqual(unquote(url.path.rsplit("/", 1)[-1]), name)
+        self.assertEqual((self.out / "artifacts" / name).read_bytes(), b"fake test fixture")
 
 
 if __name__ == "__main__":

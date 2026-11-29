@@ -223,7 +223,8 @@ var DurangoCatalog = (function () {
         manifest.game.package !== "com.durango.offserver" || !isObject(manifest.game.builds) ||
         !qaDownload(manifest.launcher, loc) || manifest.launcher.version_code !== 12) return false;
     var builds = Object.keys(manifest.game.builds);
-    return builds.length > 0 && builds.every(function (abi) {
+    /* Launcher ReleaseParser consumes ARM64/ARMv7 only; x86 alone is not ready. */
+    return builds.some(function (abi) { return abi === "arm64-v8a" || abi === "armeabi-v7a"; }) && builds.every(function (abi) {
       var b = manifest.game.builds[abi];
       return ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"].indexOf(abi) >= 0 &&
         qaArtifact(b, loc) && b.version_code === 30500;

@@ -27,7 +27,10 @@ Receive `android.json` and `pc-launcher.json` metadata from the artifact authors
 plus the named files in one artifact directory. Do not invent download URLs,
 hashes, version codes, package IDs, or signature results. The Android manifest
 must contain game 3.5.0/code30500 with package `com.durango.offserver`, and launcher
-2.0.0/code12. PC launcher must be 2.0.0. File basenames must match producer URLs.
+2.0.0/code12. At least one game build must be arm64-v8a or armeabi-v7a, matching
+the launcher parser; x86-only input cannot be ready. PC launcher must be 2.0.0.
+File basenames must match decoded producer URLs; output URLs encode the basename
+so characters such as `#` remain part of the filename, not a URL fragment.
 
 ```powershell
 python tools/build_qa_portal.py --catalog C:/approved/servers-v3.qa.json --android C:/producer/android.json --pc C:/producer/pc-launcher.json --artifacts C:/producer/artifacts --out C:/qa/new-bundle --base-url https://APPROVED-INTERNAL-HOST/APPROVED-PATH/
