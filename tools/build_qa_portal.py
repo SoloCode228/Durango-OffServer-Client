@@ -28,10 +28,13 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifacts=None):
+def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifacts=None, layout="flat"):
     out = Path(out).resolve()
     if out.exists():
         raise ValueError("output must be a new directory; existing bundles are immutable")
+    if layout not in ("flat", "portal"):
+        raise ValueError("layout must be flat or portal")
+    names = {"catalog": "servers-v3.qa.json", "android": "android-qa.json", "pc": "pc-launcher-qa.json"} if layout == "portal" else {"catalog": "servers-v3.json", "android": "android.json", "pc": "pc-launcher.json"}
     base = urlparse(base_url)
     if base.username or base.password or base.query or base.fragment or not base.hostname:
         raise ValueError("base URL must be an origin/path without credentials, query or fragment")
@@ -60,7 +63,9 @@ def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifa
         # Strip public mirrors, layout URLs and any producer relocation fields.
         return {k: item[k] for k in ("version", "version_code", "size", "sha256") if k in item} | {"url": base_url + "artifacts/" + quote(name, safe=""), "mirrors": []}
 
-    android = {"schema": 1, "qa_pending": True, "manifest_url": base_url + "android.json", "manifest_mirrors": []}
+    # QA policy pins the entry URL and rejects relocation to a different filename.
+    # Empty relocation lets both byte-identical local aliases use that same policy.
+    android = {"schema": 1, "qa_pending": True, "manifest_url": "" if layout == "portal" else base_url + names["android"], "manifest_mirrors": []}
     pc = {"qa_pending": True}
     if android_path:
         producer = json.loads(Path(android_path).read_text(encoding="utf-8-sig"))
@@ -76,6 +81,8 @@ def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifa
         if not {"arm64-v8a", "armeabi-v7a"}.intersection(game["builds"]):
             raise ValueError("requires at least one launcher-compatible ARM game build")
         android.update({"qa_pending": False, "game": {"package": game["package"], "version": game["version"], "min_sdk": game.get("min_sdk", 26), "builds": {abi: artifact(b) for abi, b in game["builds"].items()}}, "launcher": artifact(launcher), "min_launcher": 12, "servers_url": base_url + "servers.json", "history": []})
+        if "tag" in game:
+            android["game"]["tag"] = game["tag"]
     if pc_path:
         producer = json.loads(Path(pc_path).read_text(encoding="utf-8-sig"))
         if producer["version"] != "2.0.0":
@@ -83,23 +90,34 @@ def prepare(catalog_path, out, base_url, android_path=None, pc_path=None, artifa
         pc = artifact(producer)
     # All validation precedes the first write; never leave a partial bundle on bad inputs.
     out.mkdir(parents=True)
+    portal_dir = out / "portal" if layout == "portal" else out
+    portal_dir.mkdir(exist_ok=True)
     for source in (ROOT / "portal").iterdir():
         if source.is_file():
-            shutil.copy2(source, out / source.name)
-    html = (out / "index.html").read_text(encoding="utf-8")
-    html = html.replace("<head>", '<head>\n<meta id="qa-bundle" name="durango-channel" content="qa">')
+            shutil.copy2(source, portal_dir / source.name)
+    html = (portal_dir / "index.html").read_text(encoding="utf-8")
+    html = html.replace("<head>", '<head>\n<meta id="qa-bundle" name="durango-channel" content="qa" data-layout="' + layout + '">')
     # A disabled QA link is safe even before JavaScript, or when scripts fail.
     html = re.sub(r'(id="dl-(?:pc|and)") href="[^"]*"', r'\1 aria-disabled="true"', html)
     html = re.sub(r'(<small id="dl-(?:pc|and)-v">)[^<]*', r'\1QA · รอไฟล์ทดสอบ', html)
     html = html.replace('<body>', '<body>\n<p role="status" style="text-align:center">QA · ชุดทดสอบภายใน · เกม 3.5 / รันเช่อ 2.0</p>')
-    (out / "index.html").write_text(html, encoding="utf-8")
-    for name, data in {"servers-v3.json": catalog, "servers-v2.json": build_v2(catalog), "servers.json": build_v1(catalog), "android.json": android, "pc-launcher.json": pc}.items():
+    (portal_dir / "index.html").write_text(html, encoding="utf-8")
+    if layout == "portal":
+        (out / "index.html").write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=portal/"><a href="portal/">QA portal</a>\n', encoding="utf-8")
+    # Preserve the pinned catalog bytes that the game bakes, including line endings.
+    shutil.copyfile(catalog_path, out / names["catalog"])
+    for name, data in {"servers-v2.json": build_v2(catalog), "servers.json": build_v1(catalog), names["android"]: android, names["pc"]: pc}.items():
         write_json(out / name, data)
+    # Some signed QA builds were pinned to the earlier local filenames. These
+    # are byte-identical local aliases, never links or fallbacks to public main.
+    aliases = {"servers-v3.json": names["catalog"], "android.json": names["android"], "pc-launcher.json": names["pc"]} if layout == "portal" else {}
+    for alias, target in aliases.items():
+        shutil.copyfile(out / target, out / alias)
     if staged:
         (out / "artifacts").mkdir()
         for name, source in staged.items():
             shutil.copy2(source, out / "artifacts" / name)
-    report = {"channel": "qa", "base_url": base_url, "catalog_sha256": digest(out / "servers-v3.json"), "android_ready": not android.get("qa_pending", False), "pc_launcher_ready": not pc.get("qa_pending", False), "end_to_end_verified": False, "id_service_verified": False, "files": {p.relative_to(out).as_posix(): digest(p) for p in out.rglob("*") if p.is_file()}}
+    report = {"channel": "qa", "layout": layout, "base_url": base_url, "portal_url": base_url + ("portal/" if layout == "portal" else ""), "local_aliases": aliases, "catalog_sha256": digest(out / names["catalog"]), "android_ready": not android.get("qa_pending", False), "pc_launcher_ready": not pc.get("qa_pending", False), "end_to_end_verified": False, "id_service_verified": False, "files": {p.relative_to(out).as_posix(): digest(p) for p in out.rglob("*") if p.is_file()}}
     write_json(out / "bundle.json", report)
     return report
 
@@ -112,9 +130,10 @@ def main():
     parser.add_argument("--android", type=Path)
     parser.add_argument("--pc", type=Path)
     parser.add_argument("--artifacts", type=Path)
+    parser.add_argument("--layout", choices=("flat", "portal"), default="portal", help="portal matches the approved local QA origin; flat supports earlier previews")
     args = parser.parse_args()
     try:
-        report = prepare(args.catalog, args.out, args.base_url, args.android, args.pc, args.artifacts)
+        report = prepare(args.catalog, args.out, args.base_url, args.android, args.pc, args.artifacts, args.layout)
     except (ValueError, KeyError, OSError) as exc:
         parser.exit(1, str(exc) + "\n")
     print(json.dumps({k: v for k, v in report.items() if k != "files"}, indent=2))

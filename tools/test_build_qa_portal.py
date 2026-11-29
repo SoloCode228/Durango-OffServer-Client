@@ -114,6 +114,36 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(unquote(url.path.rsplit("/", 1)[-1]), name)
         self.assertEqual((self.out / "artifacts" / name).read_bytes(), b"fake test fixture")
 
+    def test_approved_layout_has_separate_named_manifests_and_exact_catalog_bytes(self):
+        report = self.build(layout="portal")
+        self.assertEqual(report["portal_url"], "http://127.0.0.1:8466/qa/portal/")
+        self.assertTrue((self.out / "portal/index.html").exists())
+        self.assertIn('data-layout="portal"', (self.out / "portal/index.html").read_text(encoding="utf-8"))
+        self.assertEqual((self.out / "servers-v3.qa.json").read_bytes(), (ROOT / "servers-v3.json").read_bytes())
+        manifest = json.loads((self.out / "android-qa.json").read_text())
+        self.assertEqual(manifest["manifest_url"], "", "QA profile pins its URL; no alias-to-alias relocation")
+        self.assertTrue((self.out / "pc-launcher-qa.json").exists())
+        for alias, target in report["local_aliases"].items():
+            self.assertEqual((self.out / alias).read_bytes(), (self.out / target).read_bytes())
+        self.assertEqual(report["local_aliases"]["android.json"], "android-qa.json")
+        self.assertEqual(report["local_aliases"]["servers-v3.json"], "servers-v3.qa.json")
+        self.assertFalse((self.out / "launcher-qa.json").exists(), "never fabricate the executable's runtime profile")
+
+    def test_qa_filename_does_not_relax_runtime_version_policy(self):
+        producer = {"game": {"package": "com.durango.offserver", "version": "3.5.0", "builds": {"arm64-v8a": dict(self.meta, version_code=30500)}}, "launcher": dict(self.meta, version="2.0.0-qa", version_code=12)}
+        source = self.root / "android.json"
+        source.write_text(json.dumps(producer))
+        with self.assertRaisesRegex(ValueError, "2.0.0/code12"):
+            self.build(android_path=source, artifacts=self.artifacts, layout="portal")
+        self.assertFalse(self.out.exists())
+        producer["launcher"]["version"] = "2.0.0"
+        source.write_text(json.dumps(producer))
+        report = self.build(android_path=source, artifacts=self.artifacts, layout="portal")
+        self.assertTrue(report["android_ready"])
+        manifest = json.loads((self.out / "android-qa.json").read_text())
+        self.assertEqual(manifest["launcher"]["version"], "2.0.0")
+        self.assertEqual(manifest["launcher"]["version_code"], 12)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,3 +80,38 @@ test("QA accepts a percent-encoded artifact basename without treating it as a fr
   assert.equal(C.qaDownload(file("launcher%23rc.exe"), location), true);
   assert.equal(C.qaDownload(file("launcher#rc.exe"), location), false);
 });
+
+test("approved portal layout uses the root QA files and root artifacts, ignoring query overrides", async () => {
+  const nestedLocation = {...location, href: "http://127.0.0.1:8466/portal/?catalog=https://example.invalid/other.json"};
+  const manifest = android();
+  const app = startApp({"../servers-v3.qa.json": fixtureJson("s1.json"), "../android-qa.json": manifest, "../pc-launcher-qa.json": file("launcher.exe")}, {qa: true, qaLayout: "portal", location: nestedLocation});
+  await flush();
+  assert.equal(app.$("list").byClass("card").length, 2);
+  assert.equal(app.$("dl-and").getAttribute("href"), manifest.launcher.url);
+  assert.equal(app.$("dl-pc").getAttribute("href"), file("launcher.exe").url);
+  assert.ok(app.calls.some(c => c.url === "../servers-v3.qa.json"));
+  assert.ok(app.calls.every(c => !c.url.includes("github") && !c.url.includes("example.invalid")));
+});
+
+test("approved portal download links stay disabled on failed or stale manifests", async () => {
+  const old = android(); old.game.version = "3.4.0"; old.launcher.version = "1.9.0";
+  for (const routes of [
+    {"../android-qa.json": 503, "../pc-launcher-qa.json": 503},
+    {"../android-qa.json": old, "../pc-launcher-qa.json": {...file("old.exe"), version: "1.9.0"}}
+  ]) {
+    const app = startApp(routes, {qa: true, qaLayout: "portal", location: {...location, href: "http://127.0.0.1:8466/portal/"}});
+    await flush();
+    for (const id of ["dl-pc", "dl-and"]) {
+      assert.equal(app.$(id).getAttribute("href"), null);
+      assert.equal(app.$(id).getAttribute("aria-disabled"), "true");
+    }
+    assert.ok(app.calls.every(c => !c.url.includes("github")));
+  }
+});
+
+test("QA metadata matches the launcher's exact version policy, not a filename suffix", () => {
+  assert.equal(C.qaDownload({...file("launcher-qa.apk"), version: "2.0.0"}, location), true);
+  for (const version of ["1.9.0-qa", "2.0.0-qa", "2.0.0-debug", "2.0.1-qa", "2.0.0-qa-other"]) {
+    assert.equal(C.qaDownload({...file("launcher.apk"), version}, location), false);
+  }
+});

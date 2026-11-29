@@ -11,12 +11,28 @@ python tools/build_qa_portal.py --catalog servers-v3.json --out ../qa-preview --
 python -m http.server 8466 --bind 127.0.0.1 --directory ../qa-preview
 ```
 
-Open `http://127.0.0.1:8466/` on the host running that server. A remote tester
-needs the approved internal staging route from the backend owner; this loopback
-address is not a link to this host from another computer. Do not bind publicly or
-create a tunnel as part of this procedure.
+Open `http://127.0.0.1:8466/portal/?catalog=/servers-v3.qa.json` on the tester's
+own host. The approved layout has `portal/`, `servers-v3.qa.json`, `android-qa.json`,
+`pc-launcher-qa.json`, and `artifacts/` at the origin root. The tester receives
+the bundle through the approved private transfer channel and runs the server
+locally. For their Android device/emulator, the device owner runs:
 
-The generated page has a QA marker, reads only the neighboring catalog and
+```powershell
+adb reverse tcp:8466 tcp:8466
+```
+
+Loopback is not a remote link to another tester's host. Do not bind publicly.
+The CLI defaults to this nested layout; `--layout flat` supports earlier previews.
+The root also contains byte-identical local aliases `servers-v3.json`,
+`android.json` and `pc-launcher.json` for signed QA builds pinned to the earlier
+local filenames. `bundle.json` records every alias and hash. They are files in
+the local bundle, never a fallback or redirect to public manifests. A QA build
+must still use the loopback URLs, never raw GitHub main.
+The nested Android manifest has an empty `manifest_url` and no mirrors: the
+launcher's QA policy pins its initial URL and rejects relocation, so neither
+alias tries to move the launcher to the other filename.
+
+The generated page has a QA marker, reads only its fixed bundle catalog and
 manifests, ignores `?catalog=`, and never falls back to public main. Missing
 artifacts mean disabled downloads, including before JavaScript runs. This is a
 portal preview, not a completed launcher/game acceptance test.
@@ -27,17 +43,21 @@ Receive `android.json` and `pc-launcher.json` metadata from the artifact authors
 plus the named files in one artifact directory. Do not invent download URLs,
 hashes, version codes, package IDs, or signature results. The Android manifest
 must contain game 3.5.0/code30500 with package `com.durango.offserver`, and launcher
-2.0.0/code12. At least one game build must be arm64-v8a or armeabi-v7a, matching
-the launcher parser; x86-only input cannot be ready. PC launcher must be 2.0.0.
+2.0.0/code12. The current launcher QA policy requires that exact metadata version;
+a `-qa` artifact filename is not a `versionName` suffix. If the build owner changes
+that policy, align and re-test both readers before marking a different version ready.
+At least one game build must be arm64-v8a or armeabi-v7a, matching the launcher
+parser; x86-only input cannot be ready. PC launcher must be 2.0.0.
 File basenames must match decoded producer URLs; output URLs encode the basename
 so characters such as `#` remain part of the filename, not a URL fragment.
 
 ```powershell
-python tools/build_qa_portal.py --catalog C:/approved/servers-v3.qa.json --android C:/producer/android.json --pc C:/producer/pc-launcher.json --artifacts C:/producer/artifacts --out C:/qa/new-bundle --base-url https://APPROVED-INTERNAL-HOST/APPROVED-PATH/
+python tools/build_qa_portal.py --catalog C:/approved/servers-v3.qa.json --android C:/producer/android.json --pc C:/producer/pc-launcher.json --artifacts C:/producer/artifacts --out C:/qa/new-bundle --base-url http://127.0.0.1:8466/
 ```
 
-The host/path above are placeholders, not an existing staging service. Use the
-exact approved route. Output must be a new directory. The builder verifies local
+The input directories above are placeholders; use the actual producer files.
+Output must be a new directory. The builder preserves the catalog bytes exactly,
+verifies local
 file sizes and SHA256, copies those bytes, strips old history/public mirrors/layout
 URLs, and rewrites artifact URLs inside this bundle. It generates v2/v1 from the
 same v3. `bundle.json` records hashes and artifact readiness. This verification
@@ -49,6 +69,16 @@ The launcher build must also be configured for these URLs. A catalog URL alone
 does not override Android release's update manifest or PC test mode restrictions.
 Obtain the executable QA profile and no-public-fallback evidence from the launcher
 author before installing or running the set.
+
+The root `pc-launcher-qa.json` is download metadata (`version/url/size/sha256`).
+It is not the executable's `launcher-qa.json` configuration. That separate file
+lives beside the PC executable and requires `catalog_url`, `account_api`,
+`account_server`, game `version`, game files `manifest_url`, and game `zip_url`.
+The builder does not fabricate that profile while the PC game artifacts are pending.
+Android's signed QA variant uses `qaManifestUrl` pointing to `android-qa.json`,
+`qaCatalogUrl` pointing to `servers-v3.qa.json`, `qaAccountApi` ending in `/id/api`,
+and `qaAccountServer`. The launcher author owns exact build flags, cleartext
+permission restricted to loopback, cache isolation and update behavior.
 
 ## Acceptance and outstanding backend facts
 
@@ -64,8 +94,17 @@ author before installing or running the set.
   by guessing. Actual GET `/id/api/game/servers` on admin/play
   dorangu.tech returns CloseBeta; Classic `/api/game/servers` returns Classic.
   This does not prove shared accounts or cross-server ticket compatibility.
-- Backend owner must supply the QA ID service, ticket methods/server names,
-  and staging origin. Android ID-domain allowlist must match that confirmed host.
+- Backend contract confirms the common ID API `https://admin.dorangu.tech/id/api/game`
+  with audience `CloseBeta`. Keep `id_service.web` at the base
+  `https://play.dorangu.tech/id`; the portal appends `/play`. Login, refresh and
+  logout are POST routes below the game API. This is a source/config contract,
+  not proof of successful launcher login; `id_service_verified` stays false until
+  runtime verification. No SSO rollout or production ID merge is part of this work.
+- Do not change or rebake the Renewal gateway catalog yet. Backend owners must
+  confirm distinct HTTPS paths for main and Supporter: using one URL for both
+  causes the game's duplicate-URL guard to remove a lane. Native PC/Android use
+  the gateway for HTTP accounts/status but use TCP/UDP for the game frontend;
+  WebGL uses WebSocket. HTTPS status alone does not verify either login transport.
 - Classic status currently lacks CORS for portal/loopback. Missing online count
   is not zero players. The existing catalog `open` label is declared availability,
   not a successful health check. Renewal HTTP status is skipped on the HTTPS portal.

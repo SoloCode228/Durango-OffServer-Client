@@ -116,6 +116,7 @@ function makeFetch(routes, now) {
 function startApp(routes, opts) {
   const document = makeDocument();
   if (opts && opts.qa) document.byId["qa-bundle"] = new FakeEl("meta");
+  if (opts && opts.qaLayout) document.byId["qa-bundle"].setAttribute("data-layout", opts.qaLayout);
   let clock = 0;
   const f = makeFetch(routes, () => clock);
   const ctx = {
