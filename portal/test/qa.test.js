@@ -1,0 +1,60 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const C = require("../catalog.js");
+const { startApp, flush, fixtureJson } = require("./fakedom.js");
+const location = { href: "http://127.0.0.1:8466/", hostname: "127.0.0.1", search: "?catalog=https://example.invalid/other.json" };
+const file = (name) => ({url: "http://127.0.0.1:8466/artifacts/" + name, version: "2.0.0", size: 40, sha256: "a".repeat(64)});
+const android = () => ({game: {version: "3.5.0", package: "com.durango.offserver", builds: {"arm64-v8a": {...file("game.apk"), version_code: 30500}}}, launcher: {...file("launcher.apk"), version_code: 12}});
+
+test("QA fetches only bundle manifests/catalog; missing artifacts never become public downloads", async () => {
+  const app = startApp({"servers-v3.json": fixtureJson("s1.json")}, {qa: true, location});
+  await flush();
+  assert.equal(app.$("list").byClass("card").length, 2);
+  assert.ok(app.calls.some(c => c.url === "android.json"));
+  assert.ok(app.calls.some(c => c.url === "pc-launcher.json"));
+  assert.ok(app.calls.every(c => !c.url.includes("github") && !c.url.includes("example.invalid")));
+  for (const id of ["dl-pc", "dl-and"]) {
+    assert.equal(app.$(id).getAttribute("href"), null);
+    assert.equal(app.$(id).getAttribute("aria-disabled"), "true");
+  }
+});
+
+test("QA catalog failure does not fall back to production", async () => {
+  const app = startApp({}, {qa: true, location});
+  await flush();
+  assert.match(app.$("list").textContent, /โหลดรายชื่อเซิร์ฟไม่ได้/);
+  assert.deepEqual(app.calls.map(c => c.url).sort(), ["android.json", "pc-launcher.json", "servers-v3.json"]);
+});
+
+test("QA links select the matching server for launcher and existing web play", async () => {
+  const raw = fixtureJson("s1.json");
+  const app = startApp({"servers-v3.json": raw, "android.json": android(), "pc-launcher.json": file("launcher.exe")}, {qa: true, location});
+  await flush();
+  for (const s of C.parseCatalog(raw).servers) {
+    app.$("list").byClass("go").find(b => b.getAttribute("aria-label") === "เล่น " + s.name.th).click();
+    assert.equal(app.$("play-launcher").getAttribute("href"), "durango://play/" + s.id);
+    assert.equal(app.$("play-web").getAttribute("href"), s.links.playWeb);
+  }
+  assert.equal(app.$("dl-and").getAttribute("href"), android().launcher.url);
+  assert.equal(app.$("dl-pc").getAttribute("href"), file("launcher.exe").url);
+});
+
+test("QA rejects old versions, missing hashes, public paths and other origins", () => {
+  for (const change of [{version: "1.9.0"}, {sha256: ""}, {size: 0}, {url: "https://github.com/a/b/releases/download/v1/launcher.apk"}, {url: "http://127.0.0.1:8466/not-artifact.exe"}, {url: "http://127.0.0.1:8466/artifacts/../old.exe"}]) {
+    assert.equal(C.qaDownload({...file("launcher.exe"), ...change}, location), false);
+  }
+  const old = android(); old.game.version = "3.4.0";
+  assert.equal(C.qaAndroid(old, location), false);
+  const oldCode = android(); oldCode.game.builds["arm64-v8a"].version_code = 30400;
+  assert.equal(C.qaAndroid(oldCode, location), false);
+  const oldLauncher = android(); oldLauncher.launcher.version_code = 11;
+  assert.equal(C.qaAndroid(oldLauncher, location), false);
+});
+
+test("QA refuses an otherwise valid launcher paired with the old game", async () => {
+  const old = android(); old.game.version = "3.4.0";
+  const app = startApp({"android.json": old}, {qa: true, location});
+  await flush();
+  assert.equal(app.$("dl-and").getAttribute("href"), null);
+});

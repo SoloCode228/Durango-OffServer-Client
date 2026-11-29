@@ -5,6 +5,8 @@
   "use strict";
 
   var C = window.DurangoCatalog;
+  /* Only the generated QA bundle has this marker. Query strings cannot enable QA. */
+  var qa = document.getElementById("qa-bundle") !== null;
   var RAW_BASE = "https://raw.githubusercontent.com/SoloCode228/Durango-OffServer-Client/main/";
   var CATALOG_TIMEOUT_MS = 8000;
   /* raw GitHub is tried first with a shorter wait, so a hanging GitHub does not hold the page while the
@@ -61,18 +63,27 @@
   function mb(n) { return n >= 1048576 ? Math.round(n / 1048576) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
 
   function setDownload(id, l) {
-    if (!l || typeof l.url !== "string" || !/^https:\/\/github\.com\//.test(l.url)) return;
+    if (qa) {
+      if (!C.qaDownload(l, window.location)) return;
+    } else if (!l || typeof l.url !== "string" || !/^https:\/\/github\.com\//.test(l.url)) return;
     $(id).setAttribute("href", l.url);
+    $(id).removeAttribute("aria-disabled");
     $(id + "-v").textContent = "v" + l.version + (l.size ? " · " + mb(l.size) : "");
   }
 
   function loadDownloads() {
-    getJson(RAW_BASE + "pc-launcher.json", CATALOG_TIMEOUT_MS, "no-cache").then(function (j) {
+    if (qa) ["dl-pc", "dl-and"].forEach(function (id) {
+      $(id).removeAttribute("href");
+      $(id).setAttribute("aria-disabled", "true");
+      $(id + "-v").textContent = "QA · รอไฟล์ทดสอบ";
+    });
+    var base = qa ? "" : RAW_BASE;
+    getJson(base + "pc-launcher.json", CATALOG_TIMEOUT_MS, "no-cache").then(function (j) {
       setDownload("dl-pc", j);
     });
     /* android.json is read once: Android download button + Discord link. */
-    getJson(RAW_BASE + "android.json", CATALOG_TIMEOUT_MS, "no-cache").then(function (j) {
-      setDownload("dl-and", j && j.launcher);
+    getJson(base + "android.json", CATALOG_TIMEOUT_MS, "no-cache").then(function (j) {
+      if (!qa || C.qaAndroid(j, window.location)) setDownload("dl-and", j && j.launcher);
       state.discord = C.discordUrl(j);
       $("nav-news").setAttribute("href", state.discord);
       /* Update the drawn links in place: a redraw would drop keyboard focus. */
@@ -101,7 +112,7 @@
     var myLoad = ++state.loadId;
     $("bar").hidden = true;
     showMessage("กำลังโหลดรายชื่อเซิร์ฟ…", false);
-    var urls = C.catalogUrls(window.location);
+    var urls = qa ? ["servers-v3.json"] : C.catalogUrls(window.location);
     var i = 0;
     function next() {
       if (myLoad !== state.loadId) return;
