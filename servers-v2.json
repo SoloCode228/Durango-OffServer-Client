@@ -2,12 +2,12 @@
   "servers": [
     {
       "name": "[5BD68A][OBT][-] [F5C518]Dorangu:Renewal[-]",
-      "gateway": "http://168.222.21.53:8290",
+      "gateway": "https://play.dorangu.tech/id/gw",
       "mode": "renewal"
     },
     {
       "name": "[5BD68A][OBT][-] [B8A4FF]Supporter[-]",
-      "gateway": "http://168.222.21.53:8292",
+      "gateway": "https://play.dorangu.tech/id/gw-sup",
       "mode": "renewal"
     },
     {

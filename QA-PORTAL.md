@@ -107,19 +107,31 @@ No network-policy change or runtime acceptance is implied by this description.
   logout are POST routes below the game API. This is a source/config contract,
   not proof of successful launcher login; `id_service_verified` stays false until
   runtime verification. No SSO rollout or production ID merge is part of this work.
-- Do not change or rebake the Renewal gateway catalog yet. Backend owners must
-  confirm distinct HTTPS paths for main and Supporter: using one URL for both
-  causes the game's duplicate-URL guard to remove a lane. Native PC/Android use
+- Backend owners confirmed distinct Renewal HTTPS paths on 30 November:
+  main `https://play.dorangu.tech/id/gw` routes to 8290 and Supporter
+  `https://play.dorangu.tech/id/gw-sup` routes to 8292. This QA branch uses those
+  two paths; Classic remains `https://play-classic.solocode.co/gw`. Bake the
+  exact frozen QA catalog bytes into replacement game builds and record their
+  SHA256. Do not substitute one URL for both lanes, because the game's
+  duplicate-URL guard removes a lane. Native PC/Android use
   the gateway for HTTP accounts/status but use TCP/UDP for the game frontend;
   WebGL uses WebSocket. HTTPS status alone does not verify either login transport.
 - Classic status currently lacks CORS for portal/loopback. Missing online count
   is not zero players. The existing catalog `open` label is declared availability,
-  not a successful health check. Renewal HTTP status is skipped on the HTTPS portal.
+  not a successful health check. HTTPS gateway routing does not establish status
+  CORS; online counts remain unverified until the backend origin policy permits them.
 - Per backend coordination, `gateway.status_webgl` and Classic
   `gateway.launcher_route` need not be enabled for this portal/launcher. Origin
   configuration belongs to the backend test-stack owner; no production change.
 - Final acceptance still needs real test-account login/ticket, correct server
   in backend logs, chat/keyboard behavior, and upgrade/downgrade protection.
+- World entry remains on hold: the old Android no-embed candidate depends on
+  backend bundle delivery with a reported Classic index 404 and Renewal
+  size/CRC mismatch. The game owner is preparing an embedded replacement with
+  the new catalog. Keep old artifacts for bounded offline/selection evidence,
+  never label them a final world-ready set. Portal/deeplink/login/selection
+  testing requires review of the new routing and an approved test window;
+  this document does not authorize serving, installation or production changes.
 
 ## Checks
 
