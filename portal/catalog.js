@@ -172,7 +172,9 @@ var DurangoCatalog = (function () {
     var web = httpsUrl(idService && idService.web);
     if (web === null) return { signup: null, login: null };
     web = stripSlash(web);
-    return { signup: web + "/signup", login: web + "/login" };
+    /* <web>/signup and <web>/login are not served yet (404 on 30 Nov 2026, central ID plan 03 Task 11).
+       <web>/play is the Durango ID page that has log-in, Discord sign-up and forgot-password today, so both buttons go there. */
+    return { signup: web + "/play", login: web + "/play" };
   }
 
   function discordUrl(androidManifest) {

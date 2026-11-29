@@ -104,7 +104,8 @@ test("actionFor", () => {
 });
 
 test("idLinks", () => {
-  const want = { signup: "https://play.dorangu.tech/id/signup", login: "https://play.dorangu.tech/id/login" };
+  // [regression:WEB-LAUNCHER-GAME-E2E G2] /signup and /login answer 404; both buttons must reach the working /play page
+  const want = { signup: "https://play.dorangu.tech/id/play", login: "https://play.dorangu.tech/id/play" };
   assert.deepEqual(C.idLinks({ web: "https://play.dorangu.tech/id" }), want);
   assert.deepEqual(C.idLinks({ web: "https://play.dorangu.tech/id/" }), want);
   assert.deepEqual(C.idLinks({ web: null }), { signup: null, login: null });
