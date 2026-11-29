@@ -77,8 +77,15 @@ lives beside the PC executable and requires `catalog_url`, `account_api`,
 The builder does not fabricate that profile while the PC game artifacts are pending.
 Android's signed QA variant uses `qaManifestUrl` pointing to `android-qa.json`,
 `qaCatalogUrl` pointing to `servers-v3.qa.json`, `qaAccountApi` ending in `/id/api`,
-and `qaAccountServer`. The launcher author owns exact build flags, cleartext
-permission restricted to loopback, cache isolation and update behavior.
+and `qaAccountServer`. Launcher source `23578bfd` permits cleartext HTTP at the
+Android application level (`usesCleartextTraffic="true"`); this is not an OS
+loopback-only restriction. Build URL checks restrict manifest/catalog/account
+configuration to HTTPS or loopback HTTP, and `QaPolicy` restricts artifact URLs
+to the manifest origin. Those application checks do not restrict every Android
+HTTP request. The local preview server separately binds to `127.0.0.1`.
+The launcher author owns build flags, cache isolation and update behavior.
+See the [cleartext scope review](https://github.com/SoloCode228/durango-team-shared/blob/cf83816d53e58d33cc473b1760caa46350817c45/autopilot/reviews/launcher308-cleartext-scope.md).
+No network-policy change or runtime acceptance is implied by this description.
 
 ## Acceptance and outstanding backend facts
 
