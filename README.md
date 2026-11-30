@@ -34,3 +34,13 @@
 - **어떠한 수익도 얻지 않습니다.** 판매, 인게임 결제, VIP, 유료 아이템, 광고, 후원을 일절 받지 않습니다. Durango: Reborn의 이름으로 돈을 요구하는 경우 **저희가 아닙니다.**
 - 본 프로젝트를 판매, 대여 또는 영리 목적으로 재배포하지 마십시오.
 - 권리자께서 우려 사항이 있으시면 **[supercodeth@gmail.com]** 로 연락해 주십시오. 신속히 답변드리며, **프로젝트 중단을 포함한 모든 요청에 따르겠습니다.**
+
+## Server list
+
+- `servers-v3.json` is the catalog for v3 consumers (servers, lanes, gateways, links).
+- Row 248 moves only its two Renewal gateways to HTTPS. `servers-v2.json` and `servers.json` remain byte-identical to base `cd8152b442bd78712708a219dcb856845606d7be` pending legacy-client HTTPS approval. Do not regenerate or edit those shipped legacy files in this change.
+- The tools need Python 3.10 or newer (standard library only).
+- `python tools/gen_server_lists.py --check` is read-only and currently exits 1 for both legacy files: this difference is intentional, not a passing all-output sync check. The generator write mode would migrate old-client URLs and is outside this change's approval.
+- The optional `tools/hooks` pre-commit sync hook also reports that intentional difference; it is not the validation gate for this v3-only change. The test below validates exact v3 routing and frozen legacy bytes without rewriting them.
+- Tests: `python -m unittest tools/test_gen_server_lists.py -v`.
+- A push to `main` reaches players at once: clients and launchers read these files from `main`.
