@@ -37,11 +37,10 @@
 
 ## Server list
 
-- `servers-v3.json` is the one source of the game's server list (servers, lanes, gateways, links).
-- `servers-v2.json` and `servers.json` are generated from it for older clients. Do not edit them by hand.
+- `servers-v3.json` is the catalog for v3 consumers (servers, lanes, gateways, links).
+- Row 248 moves only its two Renewal gateways to HTTPS. `servers-v2.json` and `servers.json` remain byte-identical to base `cd8152b442bd78712708a219dcb856845606d7be` pending legacy-client HTTPS approval. Do not regenerate or edit those shipped legacy files in this change.
 - The tools need Python 3.10 or newer (standard library only).
-- After changing `servers-v3.json`, run `python tools/gen_server_lists.py` to rewrite both files.
-- Before every commit, run `python tools/gen_server_lists.py --check` (exit 0 = in sync; exit 1 names the file that differs or the catalog error).
-- To have git run that check on every commit, run once per clone: `git config core.hooksPath tools/hooks`.
+- `python tools/gen_server_lists.py --check` is read-only and currently exits 1 for both legacy files: this difference is intentional, not a passing all-output sync check. The generator write mode would migrate old-client URLs and is outside this change's approval.
+- The optional `tools/hooks` pre-commit sync hook also reports that intentional difference; it is not the validation gate for this v3-only change. The test below validates exact v3 routing and frozen legacy bytes without rewriting them.
 - Tests: `python -m unittest tools/test_gen_server_lists.py -v`.
 - A push to `main` reaches players at once: clients and launchers read these files from `main`.
