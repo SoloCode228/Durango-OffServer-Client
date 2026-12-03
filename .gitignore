@@ -1,0 +1,12 @@
+*.log
+*.trx
+*.db
+*.sqlite*
+*.env
+*.key
+*.token
+node_modules/
+__pycache__/
+bin/
+obj/
+output/
