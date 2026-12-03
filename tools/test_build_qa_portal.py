@@ -8,6 +8,7 @@ from urllib.parse import urlparse, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_qa_portal import prepare, ROOT
+from gen_server_lists import load_catalog, build_v1, build_v2
 
 
 class BundleTests(unittest.TestCase):
@@ -143,6 +144,13 @@ class BundleTests(unittest.TestCase):
         manifest = json.loads((self.out / "android-qa.json").read_text())
         self.assertEqual(manifest["launcher"]["version"], "2.0.0")
         self.assertEqual(manifest["launcher"]["version_code"], 12)
+
+    def test_qa_generated_lists_do_not_copy_frozen_public_lists(self):
+        self.build(layout="portal")
+        catalog = load_catalog(str(ROOT / "servers-v3.json"))
+        for name, build in (("servers.json", build_v1), ("servers-v2.json", build_v2)):
+            self.assertEqual(json.loads((self.out / name).read_text(encoding="utf-8")), build(catalog))
+            self.assertNotEqual((self.out / name).read_bytes(), (ROOT / name).read_bytes())
 
 
 if __name__ == "__main__":

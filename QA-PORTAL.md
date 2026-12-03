@@ -1,8 +1,27 @@
 # Isolated portal QA bundle
 
 This prepares files only. It does not publish, merge, configure nginx, or change any
-root public manifest. Base: portal-v3 `e67f3bc16dff1f308a71cc9fce02021c322d0e0e`,
+live manifest. Base: portal-v3 `e67f3bc16dff1f308a71cc9fce02021c322d0e0e`,
 including catalog-v3 `1d145ab667ced45fde2f94bd1c4157baadf95bb7`.
+
+## Legacy manifests are frozen separately
+
+Repository-root `servers.json` and `servers-v2.json` remain byte-identical to
+the PR base above pending actual launcher 1.9/game 3.4 HTTPS compatibility tests.
+Read-only GETs of their public main URLs on 30 November 2026 at 01:18 Bangkok
+matched that base and origin/main `cd8152b442bd78712708a219dcb856845606d7be`.
+This is an observed comparison, not an assumption that source equals deployment.
+No earlier base-vs-live legacy difference was found.
+
+- `servers.json`: 254 bytes, SHA256 `43f649fecb825285496cc4e0e1c9c461de7160fb26ed6191266eadc6c6d074d5`
+- `servers-v2.json`: 441 bytes, SHA256 `fb42c5b308175037d034895d131f93606af01b2f863218aae9e88da43b056830`
+
+The QA v3 catalog uses the new distinct HTTPS gateways. Inside an isolated QA
+bundle, v1/v2 are generated from that QA v3 and therefore intentionally differ
+from the frozen repository-root legacy lists. Do not publish these QA-derived
+files as legacy updates. The generator refuses writes at the repository root;
+its `--check` there reports the intentional difference with exit 1. Use the
+legacy-freeze tests below for root files, and `--check --root` for a QA bundle.
 
 ## Preview before game/launcher artifacts arrive
 
@@ -138,8 +157,13 @@ No network-policy change or runtime acceptance is implied by this description.
 ```powershell
 node --test "portal/test/*.test.js"
 python -m unittest tools/test_gen_server_lists.py tools/test_build_qa_portal.py -v
-python tools/gen_server_lists.py --check
+python tools/gen_server_lists.py --check --root ../qa-preview
 ```
+
+Use the actual isolated bundle path for `--root`. A successful check there
+verifies QA-derived content with CRLF/LF normalized, not synchronization of the
+frozen root legacy files. It never rewrites the bundle. Artifact/catalog hashes
+and alias equality remain separate exact-byte checks.
 
 The unit fixtures contain clearly fake bytes/hashes for tests only. Never serve
 those fixtures as real APK/EXE artifacts.
