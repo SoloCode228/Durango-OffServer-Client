@@ -473,6 +473,18 @@ class MainTests(unittest.TestCase):
         self.assertIn("servers-v2.json", err)
         self.assertNotIn("servers.json ", err)
 
+    def test_check_accepts_crlf_qa_output_without_rewriting_bytes(self):
+        self.copy_v3()
+        self.assertEqual(run_main(["--root", self.root])[0], 0)
+        paths = [self.path(name) for name in ("servers.json", "servers-v2.json")]
+        for path in paths:
+            data = read_bytes(path)
+            with open(path, "wb") as f:
+                f.write(data.replace(b"\n", b"\r\n"))
+        before = [read_bytes(path) for path in paths]
+        self.assertEqual(run_main(["--root", self.root, "--check"]), (0, ""))
+        self.assertEqual([read_bytes(path) for path in paths], before)
+
     def test_invalid_catalog_writes_nothing(self):
         c = json.loads(read_bytes(FROZEN_V3).decode("utf-8"))
         c["servers"][1]["id"] = c["servers"][0]["id"]
@@ -550,8 +562,7 @@ class MainTests(unittest.TestCase):
         self.assertNotIn("Traceback", err)
         self.assert_nothing_written()
 
-    def test_repo_v3_routing_with_legacy_frozen(self):
-        # Row 248 changes v3 only. Legacy HTTPS compatibility is a separate gate.
+    def test_repo_legacy_freeze_is_separate_from_qa_v3(self):
         expected = g.load_catalog(FROZEN_V3)
         renewal = next(s for s in expected["servers"] if s["id"] == "renewal")
         routes = {
@@ -561,19 +572,21 @@ class MainTests(unittest.TestCase):
         for lane in renewal["lanes"]:
             lane["gateway"] = routes[lane["id"]]
         self.assertEqual(g.load_catalog(os.path.join(REPO_ROOT, "servers-v3.json")), expected)
-        for filename, frozen in (("servers-v2.json", "servers-v2.cd8152b.json"),
-                                 ("servers.json", "servers.cd8152b.json")):
-            self.assertEqual(read_bytes(os.path.join(REPO_ROOT, filename)),
-                             read_testdata(frozen).encode("utf-8"))
-        before = {f: read_bytes(os.path.join(REPO_ROOT, f))
-                  for f in ("servers-v3.json", "servers-v2.json", "servers.json")}
+        for name, snapshot in (("servers.json", "servers.cd8152b.json"),
+                               ("servers-v2.json", "servers-v2.cd8152b.json")):
+            self.assertEqual(read_bytes(os.path.join(REPO_ROOT, name)),
+                             read_testdata(snapshot).encode("utf-8"))
         code, err = run_main(["--check"])
-        self.assertEqual(code, 1, err)
-        self.assertEqual(err.splitlines(), [
-            "servers-v2.json is out of date; run python tools/gen_server_lists.py",
-            "servers.json is out of date; run python tools/gen_server_lists.py",
-        ])
-        self.assertEqual(before, {f: read_bytes(os.path.join(REPO_ROOT, f)) for f in before})
+        self.assertEqual(code, 1, "root files intentionally do not derive from new QA gateways")
+        self.assertIn("intentionally differs", err)
+
+    def test_repo_legacy_write_is_refused_without_mutation(self):
+        paths = [os.path.join(REPO_ROOT, name) for name in ("servers.json", "servers-v2.json")]
+        before = [read_bytes(path) for path in paths]
+        code, err = run_main([])
+        self.assertEqual(code, 1)
+        self.assertIn("legacy manifests are frozen", err)
+        self.assertEqual([read_bytes(path) for path in paths], before)
 
     def test_non_utf8_catalog_writes_nothing(self):
         with open(self.path("servers-v3.json"), "wb") as f:

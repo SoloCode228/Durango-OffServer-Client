@@ -200,6 +200,37 @@ var DurangoCatalog = (function () {
     return Number.isInteger(json.online) && json.online >= 0 ? json.online : null;
   }
 
+  /* QA artifacts must stay inside the bundle's origin and directory. No public fallback. */
+  function qaArtifact(item, loc) {
+    if (!isObject(item) || !/^[a-f0-9]{64}$/i.test(item.sha256 || "") ||
+        !Number.isSafeInteger(item.size) || item.size <= 0 || typeof item.url !== "string") return false;
+    try {
+      var base = new URL(".", loc.href);
+      var url = new URL(item.url, base);
+      return !url.username && !url.password && !url.search && !url.hash &&
+        (url.protocol === "https:" || (url.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].indexOf(url.hostname) >= 0)) &&
+        url.origin === base.origin && url.pathname.startsWith(base.pathname + "artifacts/");
+    } catch (e) { return false; }
+  }
+
+  function qaDownload(item, loc) {
+    return qaArtifact(item, loc) && item.version === "2.0.0";
+  }
+
+  function qaAndroid(manifest, loc) {
+    if (!isObject(manifest) || !isObject(manifest.game) || manifest.game.version !== "3.5.0" ||
+        manifest.game.package !== "com.durango.offserver" || !isObject(manifest.game.builds) ||
+        !qaDownload(manifest.launcher, loc) || manifest.launcher.version_code !== 12) return false;
+    var builds = Object.keys(manifest.game.builds);
+    /* Launcher ReleaseParser consumes ARM64/ARMv7 only; x86 alone is not ready. */
+    return builds.some(function (abi) { return abi === "arm64-v8a" || abi === "armeabi-v7a"; }) && builds.every(function (abi) {
+      var b = manifest.game.builds[abi];
+      return ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"].indexOf(abi) >= 0 &&
+        qaArtifact(b, loc) && b.version_code === 30500;
+    });
+  }
+
   return {
     RAW_V3: RAW_V3,
     DEFAULT_DISCORD: DEFAULT_DISCORD,
@@ -213,7 +244,9 @@ var DurangoCatalog = (function () {
     idLinks: idLinks,
     discordUrl: discordUrl,
     catalogUrls: catalogUrls,
-    readOnline: readOnline
+    readOnline: readOnline,
+    qaDownload: qaDownload,
+    qaAndroid: qaAndroid
   };
 })();
 

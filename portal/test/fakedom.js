@@ -115,6 +115,8 @@ function makeFetch(routes, now) {
 /* Runs app.js in a fresh context. Call after mock.timers.enable so the mocked setTimeout is used. */
 function startApp(routes, opts) {
   const document = makeDocument();
+  if (opts && opts.qa) document.byId["qa-bundle"] = new FakeEl("meta");
+  if (opts && opts.qaLayout) document.byId["qa-bundle"].setAttribute("data-layout", opts.qaLayout);
   let clock = 0;
   const f = makeFetch(routes, () => clock);
   const ctx = {

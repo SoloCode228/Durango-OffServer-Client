@@ -1,10 +1,13 @@
-"""servers-v3.json is the one source of the game's server list.
+"""servers-v3.json is the source of the QA game's server list.
 
 This module reads and checks it (contract S1) and writes servers-v2.json and
 servers.json from it (contract S2). Importing it has no side effects.
 
-    python tools/gen_server_lists.py            # write servers-v2.json, servers.json
-    python tools/gen_server_lists.py --check    # exit 1 if either file is out of date
+Repository legacy files are frozen pending old-client HTTPS compatibility tests.
+Generate/check derived lists only in an isolated QA directory:
+
+    python tools/gen_server_lists.py --root <qa-directory>
+    python tools/gen_server_lists.py --root <qa-directory> --check
 """
 import argparse
 import datetime
@@ -335,6 +338,11 @@ def main(argv: list[str]) -> int:
                         help="do not write; exit 1 if a generated file differs from what is on disk")
     args = parser.parse_args(argv)
 
+    frozen_root = os.path.normcase(os.path.realpath(args.root)) == os.path.normcase(os.path.realpath(REPO_ROOT))
+    if frozen_root and not args.check:
+        print("repository legacy manifests are frozen; use --root with an isolated QA directory", file=sys.stderr)
+        return 1
+
     try:
         catalog = load_catalog(os.path.join(args.root, CATALOG_FILE))
         warnings = validate(catalog)
@@ -348,10 +356,18 @@ def main(argv: list[str]) -> int:
     outputs = {name: dump(obj).encode("utf-8") for name, obj in generated.items()}
 
     if args.check:
-        stale = [name for name, data in outputs.items()
-                 if _read_bytes(os.path.join(args.root, name)) != data]
+        # QA bundles written on Windows may use CRLF. Check generated content
+        # without rewriting immutable files; byte hashes/aliases are checked separately.
+        stale = []
+        for name, data in outputs.items():
+            actual = _read_bytes(os.path.join(args.root, name))
+            if actual is None or actual.replace(b"\r\n", b"\n") != data:
+                stale.append(name)
         for name in stale:
-            print(f"{name} is out of date; run python tools/gen_server_lists.py", file=sys.stderr)
+            if frozen_root:
+                print(f"{name} intentionally differs from QA v3; keep the repository legacy freeze", file=sys.stderr)
+            else:
+                print(f"{name} is out of date; regenerate only this isolated --root", file=sys.stderr)
         return 1 if stale else 0
 
     for name, data in outputs.items():
