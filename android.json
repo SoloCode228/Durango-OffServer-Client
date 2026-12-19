@@ -1,34 +1,46 @@
 {
   "schema": 1,
   "community": "https://classic.solocode.co",
-  "updated": "2026-12-19T17:34:45+07:00",
+  "updated": "2026-12-20T05:10:46+07:00",
   "game": {
     "package": "com.durango.offserver",
-    "version": "3.5.9",
-    "tag": "v3.5.9",
+    "version": "3.5.10",
+    "tag": "v3.5.10",
     "min_sdk": 26,
     "builds": {
       "arm64-v8a": {
-        "url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.9/DurangoReborn.apk",
+        "url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.10/DurangoReborn.apk",
         "mirrors": [],
-        "size": 872059368,
-        "sha256": "5626b85b9da91771563d0853fb572f06e29b454c9a23d79fca0fe56efe1c5ebd",
-        "layout_url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.9/DurangoReborn.apk.layout.json.gz",
-        "layout_sha256": "4ea7697ab025e02162d499e756d80636eb704c466cd7d2d7e7353a9277ba5782",
-        "version_code": 30509
+        "size": 872072344,
+        "sha256": "98a2db277ae16284d98c217e5b70971d484a75c9d62e98f443c17e995531ef19",
+        "layout_url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.10/DurangoReborn.apk.layout.json.gz",
+        "layout_sha256": "1e57e3a571f061a3f022a5e1d785fea594871dc61bc9728ddfa938621e478367",
+        "version_code": 30510
       },
       "armeabi-v7a": {
-        "url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.9/DurangoReborn.apk",
+        "url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.10/DurangoReborn.apk",
         "mirrors": [],
-        "size": 872059368,
-        "sha256": "5626b85b9da91771563d0853fb572f06e29b454c9a23d79fca0fe56efe1c5ebd",
-        "layout_url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.9/DurangoReborn.apk.layout.json.gz",
-        "layout_sha256": "4ea7697ab025e02162d499e756d80636eb704c466cd7d2d7e7353a9277ba5782",
-        "version_code": 30509
+        "size": 872072344,
+        "sha256": "98a2db277ae16284d98c217e5b70971d484a75c9d62e98f443c17e995531ef19",
+        "layout_url": "https://github.com/SoloCode228/Durango-OffServer-Client/releases/download/v3.5.10/DurangoReborn.apk.layout.json.gz",
+        "layout_sha256": "1e57e3a571f061a3f022a5e1d785fea594871dc61bc9728ddfa938621e478367",
+        "version_code": 30510
       }
     }
   },
   "history": [
+    {
+      "version": "3.5.9",
+      "abi": "arm64-v8a",
+      "sha256": "5626b85b9da91771563d0853fb572f06e29b454c9a23d79fca0fe56efe1c5ebd",
+      "version_code": 30509
+    },
+    {
+      "version": "3.5.9",
+      "abi": "armeabi-v7a",
+      "sha256": "5626b85b9da91771563d0853fb572f06e29b454c9a23d79fca0fe56efe1c5ebd",
+      "version_code": 30509
+    },
     {
       "version": "3.5.8",
       "abi": "arm64-v8a",
