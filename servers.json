@@ -7,6 +7,10 @@
     {
       "name": "[5BD68A][OBT][-] [B8A4FF]Supporter[-]",
       "gateway": "http://168.222.21.53:8292"
+    },
+    {
+      "name": "[5BD68A][OBT][-] [FF9F43]Renewal Test Server[-]",
+      "gateway": "http://168.222.21.53:28290"
     }
   ]
 }

@@ -35,6 +35,17 @@
         { "id": "main", "name": { "th": "เลนปกติ", "en": "Main" }, "gateway": "https://play-classic.solocode.co/gw", "access": "all",
           "legacy_name": "[7FC8FF]Durango Classic[-]" }
       ]
+    },
+    {
+      "id": "renewal-test",
+      "order": 30,
+      "rules": "renewal",
+      "name": { "th": "Renewal Test Server", "en": "Renewal Test Server" },
+      "status": "open",
+      "lanes": [
+        { "id": "main", "name": { "th": "เลนปกติ", "en": "Main" }, "gateway": "http://168.222.21.53:28290", "access": "all",
+          "legacy_name": "[5BD68A][OBT][-] [FF9F43]Renewal Test Server[-]" }
+      ]
     }
   ]
 }
